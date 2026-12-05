@@ -2,6 +2,8 @@
 .gemini/
 .env
 .env.*
+!.env.example
+!.env.template
 
 # Python cache
 __pycache__/
