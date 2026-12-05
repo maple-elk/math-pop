@@ -76,15 +76,15 @@ Designed for rapid, frictionless learning:
 
 - **Zero Dependencies & Buildless**: Pure HTML5, CSS3, and modular vanilla JavaScript. Runs instantly by double-clicking `index.html` or through any static web server with no Node/npm build steps required.
 - **Clean Modular Codebase**:
-  - [`js/storage.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/storage.js): LocalStorage persistence with memory fallbacks for private browsing.
-  - [`js/audio.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/audio.js): Web Audio API sound synthesis and HTML5 Canvas particle confetti system.
-  - [`js/speech.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/speech.js): Web Speech API text-to-speech engine for early childhood reading assistance.
-  - [`js/data/math-data.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/data/math-data.js): Math topics, curated 10-problem number sense sets, and arithmetic generators.
-  - [`js/data/logic-data.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/data/logic-data.js): Isometric 3D cube renderers, logic riddles, visual puzzles, and 3D geometry models.
-  - [`js/data/science-data.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/data/science-data.js): Physics, engineering, and chemistry experiments and interactive SVG diagrams.
-  - [`js/data/preschool-data.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/data/preschool-data.js): 48 preschool problems across patterns, counting 1–5, shapes, sizes, and sorting.
-  - [`js/data/kindergarten-data.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/data/kindergarten-data.js): 48 kindergarten problems across counting, nature, riddles, and shapes.
-  - [`js/app.js`](file:///Users/mattbolte/Documents/antigravity/goofy-tesla/js/app.js): Application state, deck navigation, multi-learner profile management, and event handling.
+  - [`js/storage.js`](js/storage.js): LocalStorage persistence with memory fallbacks for private browsing.
+  - [`js/audio.js`](js/audio.js): Web Audio API sound synthesis and HTML5 Canvas particle confetti system.
+  - [`js/speech.js`](js/speech.js): Web Speech API text-to-speech engine for early childhood reading assistance.
+  - [`js/data/math-data.js`](js/data/math-data.js): Math topics, curated 10-problem number sense sets, and arithmetic generators.
+  - [`js/data/logic-data.js`](js/data/logic-data.js): Isometric 3D cube renderers, logic riddles, visual puzzles, and 3D geometry models.
+  - [`js/data/science-data.js`](js/data/science-data.js): Physics, engineering, and chemistry experiments and interactive SVG diagrams.
+  - [`js/data/preschool-data.js`](js/data/preschool-data.js): Preschool patterns, counting 1–5, shapes, sizes, and sorting.
+  - [`js/data/kindergarten-data.js`](js/data/kindergarten-data.js): Kindergarten counting, nature, riddles, and shapes.
+  - [`js/app.js`](js/app.js): Application state, deck navigation, multi-learner profile management, and event handling.
 - **Local Storage & Backup**: Multiple learner profiles, category breakdowns, streak tracking, and JSON backup export/import.
 - **Responsive & Accessible**: Clean, calm typography (`Inter` and `Plus Jakarta Sans`) tailored for classroom, desktop, tablet, and mobile devices.
 

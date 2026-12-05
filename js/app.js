@@ -1560,6 +1560,139 @@
   const ProfileManager = (function() {
     const STORAGE_KEY = 'math_pop_profiles_v1';
     const AVATARS = ['🎈', '🚀', '🦊', '🐱', '🐶', '🐻', '🦁', '🦄', '🦖', '🌟', '🐼', '🐨'];
+    const VALID_TABS = new Set(['preschool', 'kindergarten', 'grade1', 'grade2', 'grade3', 'grade4', 'grade5', 'riddles', 'science']);
+    const CATEGORY_KEYS = ['preschool', 'kindergarten', 'grade1', 'grade2', 'grade3', 'grade4', 'grade5', 'riddles', 'science'];
+    const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+    const DEFAULT_GRADE_TOPICS = {
+      grade1: 'g1_add10',
+      grade2: 'g2_add',
+      grade3: 'g3_mult',
+      grade4: 'g4_mult',
+      grade5: 'g5_pemdas'
+    };
+    const DEFAULT_MATH_SET_INDICES = { g1_unusual: 0, g2_unusual: 0, g3_unusual: 0, g4_unusual: 0, g5_unusual: 0 };
+    const DEFAULT_RIDDLE_SLIDE = { logic: 0, visual: 0, mental: 0 };
+    const DEFAULT_SCIENCE_SLIDE = { space: 0, air: 0, density: 0, chemistry: 0 };
+    const DEFAULT_PRESCHOOL_SLIDE = { patterns: 0, counting: 0, shapes: 0, sorting: 0 };
+    const DEFAULT_KINDERGARTEN_SLIDE = { math: 0, questions: 0, riddles: 0, puzzles: 0 };
+
+    function toNonNegInt(val, fallback = 0) {
+      const n = Number(val);
+      return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : fallback;
+    }
+
+    function copySafeNumericIndices(target, source) {
+      const src = (source && typeof source === 'object') ? source : {};
+      Object.keys(target).forEach(key => {
+        if (Object.prototype.hasOwnProperty.call(src, key)) {
+          target[key] = toNonNegInt(src[key], 0);
+        }
+      });
+    }
+
+    function pickSafeNumericIndices(defaults, source) {
+      const out = { ...defaults };
+      copySafeNumericIndices(out, source);
+      return out;
+    }
+
+    function sanitizeCompletedSets(rawSets) {
+      const out = {};
+      if (!rawSets || typeof rawSets !== 'object' || Array.isArray(rawSets)) return out;
+      Object.keys(rawSets).forEach(key => {
+        if (FORBIDDEN_KEYS.has(key) || !/^[a-z0-9_]+:[a-z0-9_]+$/i.test(key)) return;
+        const arr = rawSets[key];
+        if (!Array.isArray(arr)) return;
+        const seen = new Set();
+        const cleaned = [];
+        for (let i = 0; i < arr.length && cleaned.length < 500; i++) {
+          const n = Number(arr[i]);
+          if (Number.isInteger(n) && n >= 0 && !seen.has(n)) {
+            seen.add(n);
+            cleaned.push(n);
+          }
+        }
+        out[key] = cleaned;
+      });
+      return out;
+    }
+
+    function sanitizeProfile(raw, idx) {
+      if (!raw || typeof raw !== 'object') return null;
+      const base = createDefaultProfile('Player ' + (idx + 1), AVATARS[0]);
+      const rawName = typeof raw.name === 'string' ? raw.name.trim().slice(0, 60) : '';
+      const rawId = typeof raw.id === 'string' ? raw.id.trim().slice(0, 80) : '';
+      const rawAvatar = typeof raw.avatar === 'string' && AVATARS.includes(raw.avatar) ? raw.avatar : AVATARS[0];
+      const rawStats = (raw.stats && typeof raw.stats === 'object') ? raw.stats : {};
+      const rawCats = (rawStats.categories && typeof rawStats.categories === 'object') ? rawStats.categories : {};
+      const rawSession = (raw.session && typeof raw.session === 'object') ? raw.session : {};
+      const rawGradeTopics = (rawSession.gradeTopics && typeof rawSession.gradeTopics === 'object') ? rawSession.gradeTopics : {};
+
+      const categories = {};
+      CATEGORY_KEYS.forEach(k => {
+        categories[k] = Object.prototype.hasOwnProperty.call(rawCats, k) ? toNonNegInt(rawCats[k], 0) : 0;
+      });
+
+      const gradeTopics = { ...DEFAULT_GRADE_TOPICS };
+      Object.keys(DEFAULT_GRADE_TOPICS).forEach(grade => {
+        if (Object.prototype.hasOwnProperty.call(rawGradeTopics, grade) && typeof rawGradeTopics[grade] === 'string') {
+          const candidate = rawGradeTopics[grade];
+          const allowed = (GRADE_TOPICS[grade] || []).some(t => t.id === candidate);
+          if (allowed) {
+            gradeTopics[grade] = candidate;
+          }
+        }
+      });
+
+      const riddleTrack = Object.prototype.hasOwnProperty.call(DEFAULT_RIDDLE_SLIDE, rawSession.riddleTrack) ? rawSession.riddleTrack : 'logic';
+      const scienceTrack = Object.prototype.hasOwnProperty.call(DEFAULT_SCIENCE_SLIDE, rawSession.scienceTrack) ? rawSession.scienceTrack : 'space';
+      const preschoolTrack = Object.prototype.hasOwnProperty.call(DEFAULT_PRESCHOOL_SLIDE, rawSession.preschoolTrack) ? rawSession.preschoolTrack : 'patterns';
+      const kindergartenTrack = Object.prototype.hasOwnProperty.call(DEFAULT_KINDERGARTEN_SLIDE, rawSession.kindergartenTrack) ? rawSession.kindergartenTrack : 'math';
+      const activeTabVal = VALID_TABS.has(rawSession.activeTab) ? rawSession.activeTab : 'grade2';
+
+      return {
+        id: rawId || base.id,
+        name: rawName || base.name,
+        avatar: rawAvatar,
+        createdAt: typeof raw.createdAt === 'string' ? raw.createdAt.slice(0, 40) : base.createdAt,
+        stats: {
+          totalCompleted: toNonNegInt(rawStats.totalCompleted, 0),
+          currentStreak: toNonNegInt(rawStats.currentStreak, 0),
+          bestStreak: toNonNegInt(rawStats.bestStreak, 0),
+          categories
+        },
+        session: {
+          activeTab: activeTabVal,
+          gradeTopics,
+          mathSetIndices: pickSafeNumericIndices(DEFAULT_MATH_SET_INDICES, rawSession.mathSetIndices),
+          riddleTrack,
+          riddleSlide: pickSafeNumericIndices(DEFAULT_RIDDLE_SLIDE, rawSession.riddleSlide),
+          scienceTrack,
+          scienceSlide: pickSafeNumericIndices(DEFAULT_SCIENCE_SLIDE, rawSession.scienceSlide),
+          preschoolTrack,
+          preschoolSlide: pickSafeNumericIndices(DEFAULT_PRESCHOOL_SLIDE, rawSession.preschoolSlide),
+          kindergartenTrack,
+          kindergartenSlide: pickSafeNumericIndices(DEFAULT_KINDERGARTEN_SLIDE, rawSession.kindergartenSlide),
+          completedSets: sanitizeCompletedSets(rawSession.completedSets)
+        }
+      };
+    }
+
+    function sanitizeStore(candidate) {
+      if (!candidate || typeof candidate !== 'object' || !Array.isArray(candidate.profiles)) {
+        return null;
+      }
+      const profiles = [];
+      for (let i = 0; i < candidate.profiles.length && profiles.length < 50; i++) {
+        const clean = sanitizeProfile(candidate.profiles[i], i);
+        if (clean) profiles.push(clean);
+      }
+      if (profiles.length === 0) return null;
+      const activeId = typeof candidate.activeProfileId === 'string' && profiles.some(p => p.id === candidate.activeProfileId)
+        ? candidate.activeProfileId
+        : profiles[0].id;
+      return { activeProfileId: activeId, profiles };
+    }
 
     let store = {
       activeProfileId: null,
@@ -1627,11 +1760,9 @@
         const raw = SafeStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
-            store = parsed;
-            if (!store.profiles.some(p => p.id === store.activeProfileId)) {
-              store.activeProfileId = store.profiles[0].id;
-            }
+          const sanitized = sanitizeStore(parsed);
+          if (sanitized) {
+            store = sanitized;
             return;
           }
         }
@@ -1669,62 +1800,55 @@
       const active = getActiveProfile();
       if (!active) return;
 
-      totalCompleted = active.stats.totalCompleted || 0;
-      streak = active.stats.currentStreak || 0;
+      totalCompleted = toNonNegInt(active.stats && active.stats.totalCompleted, 0);
+      streak = toNonNegInt(active.stats && active.stats.currentStreak, 0);
       updateStatsUI();
 
       if (profileAvatarEl) profileAvatarEl.textContent = active.avatar;
       if (profileNameEl) profileNameEl.textContent = active.name;
 
-      if (active.session) {
-        if (active.session.completedSets && typeof active.session.completedSets === 'object') {
-          completedSetMap = JSON.parse(JSON.stringify(active.session.completedSets));
-        } else {
-          completedSetMap = {};
-        }
+      if (active.session && typeof active.session === 'object') {
+        completedSetMap = sanitizeCompletedSets(active.session.completedSets);
 
-        if (active.session.gradeTopics) {
-          Object.assign(gradeTopicState, active.session.gradeTopics);
+        if (active.session.gradeTopics && typeof active.session.gradeTopics === 'object') {
+          Object.keys(DEFAULT_GRADE_TOPICS).forEach(grade => {
+            if (Object.prototype.hasOwnProperty.call(active.session.gradeTopics, grade)) {
+              const candidate = active.session.gradeTopics[grade];
+              if (typeof candidate === 'string' && (GRADE_TOPICS[grade] || []).some(t => t.id === candidate)) {
+                gradeTopicState[grade] = candidate;
+              }
+            }
+          });
         }
-        if (active.session.mathSetIndices) {
-          Object.assign(trackMathSetIndices, active.session.mathSetIndices);
-        }
-        if (active.session.riddleTrack) {
+        copySafeNumericIndices(trackMathSetIndices, active.session.mathSetIndices);
+        if (Object.prototype.hasOwnProperty.call(DEFAULT_RIDDLE_SLIDE, active.session.riddleTrack)) {
           activeTeaserTrack = active.session.riddleTrack;
           teaserTrackButtons.forEach(b => {
             b.classList.toggle('active', b.getAttribute('data-track') === activeTeaserTrack);
           });
         }
-        if (active.session.riddleSlide && typeof active.session.riddleSlide === 'object') {
-          Object.assign(trackSlideIndices, active.session.riddleSlide);
-        }
-        if (active.session.scienceTrack) {
+        copySafeNumericIndices(trackSlideIndices, active.session.riddleSlide);
+        if (Object.prototype.hasOwnProperty.call(DEFAULT_SCIENCE_SLIDE, active.session.scienceTrack)) {
           activeScienceTrack = active.session.scienceTrack;
           scienceTrackButtons.forEach(b => {
             b.classList.toggle('active', b.getAttribute('data-track') === activeScienceTrack);
           });
         }
-        if (active.session.scienceSlide && typeof active.session.scienceSlide === 'object') {
-          Object.assign(trackScienceIndices, active.session.scienceSlide);
-        }
-        if (active.session.preschoolTrack) {
+        copySafeNumericIndices(trackScienceIndices, active.session.scienceSlide);
+        if (Object.prototype.hasOwnProperty.call(DEFAULT_PRESCHOOL_SLIDE, active.session.preschoolTrack)) {
           activePreschoolTrack = active.session.preschoolTrack;
           preschoolTrackButtons.forEach(b => {
             b.classList.toggle('active', b.getAttribute('data-track') === activePreschoolTrack);
           });
         }
-        if (active.session.preschoolSlide && typeof active.session.preschoolSlide === 'object') {
-          Object.assign(trackPreschoolIndices, active.session.preschoolSlide);
-        }
-        if (active.session.kindergartenTrack) {
+        copySafeNumericIndices(trackPreschoolIndices, active.session.preschoolSlide);
+        if (Object.prototype.hasOwnProperty.call(DEFAULT_KINDERGARTEN_SLIDE, active.session.kindergartenTrack)) {
           activeKindergartenTrack = active.session.kindergartenTrack;
           kindergartenTrackButtons.forEach(b => {
             b.classList.toggle('active', b.getAttribute('data-track') === activeKindergartenTrack);
           });
         }
-        if (active.session.kindergartenSlide && typeof active.session.kindergartenSlide === 'object') {
-          Object.assign(trackKindergartenIndices, active.session.kindergartenSlide);
-        }
+        copySafeNumericIndices(trackKindergartenIndices, active.session.kindergartenSlide);
       }
     }
 
@@ -1879,14 +2003,14 @@
       reader.onload = (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
-          const importedStore = parsed.data && Array.isArray(parsed.data.profiles) ? parsed.data : (Array.isArray(parsed.profiles) ? parsed : null);
-          if (!importedStore || !importedStore.profiles.length) {
+          const candidate = (parsed && parsed.data && Array.isArray(parsed.data.profiles))
+            ? parsed.data
+            : (parsed && Array.isArray(parsed.profiles) ? parsed : null);
+          const sanitized = sanitizeStore(candidate);
+          if (!sanitized) {
             throw new Error('Invalid backup format');
           }
-          store = importedStore;
-          if (!store.profiles.some(p => p.id === store.activeProfileId)) {
-            store.activeProfileId = store.profiles[0].id;
-          }
+          store = sanitized;
           saveStore();
           syncGlobalsFromProfile();
           const active = getActiveProfile();
@@ -1933,15 +2057,21 @@
         { key: 'science', label: 'Science Lab' }
       ];
 
-      categoryBreakdownGrid.innerHTML = items.map(item => {
-        const count = cats[item.key] || 0;
-        return `
-          <div class="cat-chip">
-            <span class="cat-chip-label">${item.label}</span>
-            <span class="cat-chip-val">${count}</span>
-          </div>
-        `;
-      }).join('');
+      categoryBreakdownGrid.innerHTML = '';
+      items.forEach(item => {
+        const count = Object.prototype.hasOwnProperty.call(cats, item.key) ? toNonNegInt(cats[item.key], 0) : 0;
+        const chip = document.createElement('div');
+        chip.className = 'cat-chip';
+        const labelSpan = document.createElement('span');
+        labelSpan.className = 'cat-chip-label';
+        labelSpan.textContent = item.label;
+        const valSpan = document.createElement('span');
+        valSpan.className = 'cat-chip-val';
+        valSpan.textContent = String(count);
+        chip.appendChild(labelSpan);
+        chip.appendChild(valSpan);
+        categoryBreakdownGrid.appendChild(chip);
+      });
     }
 
     function renderModal() {
@@ -1950,9 +2080,9 @@
 
       if (modalActiveAvatar) modalActiveAvatar.textContent = active.avatar;
       if (modalActiveName) modalActiveName.textContent = active.name;
-      if (modalTotalCompleted) modalTotalCompleted.textContent = active.stats.totalCompleted || 0;
-      if (modalCurrentStreak) modalCurrentStreak.textContent = active.stats.currentStreak || 0;
-      if (modalBestStreak) modalBestStreak.textContent = active.stats.bestStreak || 0;
+      if (modalTotalCompleted) modalTotalCompleted.textContent = toNonNegInt(active.stats && active.stats.totalCompleted, 0);
+      if (modalCurrentStreak) modalCurrentStreak.textContent = toNonNegInt(active.stats && active.stats.currentStreak, 0);
+      if (modalBestStreak) modalBestStreak.textContent = toNonNegInt(active.stats && active.stats.bestStreak, 0);
 
       renderCategoryBreakdown(active);
 
@@ -1961,15 +2091,31 @@
         store.profiles.forEach(p => {
           const item = document.createElement('div');
           item.className = 'profile-item' + (p.id === active.id ? ' active' : '');
-          item.innerHTML = `
-            <div class="profile-item-left">
-              <span class="profile-item-avatar">${p.avatar}</span>
-              <div>
-                <div class="profile-item-name">${p.name}</div>
-                <div class="profile-item-stats">Completed: ${p.stats.totalCompleted || 0} • Best Streak: ${p.stats.bestStreak || 0}</div>
-              </div>
-            </div>
-          `;
+
+          const left = document.createElement('div');
+          left.className = 'profile-item-left';
+
+          const avatarSpan = document.createElement('span');
+          avatarSpan.className = 'profile-item-avatar';
+          avatarSpan.textContent = p.avatar;
+
+          const textWrap = document.createElement('div');
+          const nameDiv = document.createElement('div');
+          nameDiv.className = 'profile-item-name';
+          nameDiv.textContent = p.name;
+
+          const statsDiv = document.createElement('div');
+          statsDiv.className = 'profile-item-stats';
+          const pCompleted = toNonNegInt(p.stats && p.stats.totalCompleted, 0);
+          const pBest = toNonNegInt(p.stats && p.stats.bestStreak, 0);
+          statsDiv.textContent = `Completed: ${pCompleted} • Best Streak: ${pBest}`;
+
+          textWrap.appendChild(nameDiv);
+          textWrap.appendChild(statsDiv);
+          left.appendChild(avatarSpan);
+          left.appendChild(textWrap);
+          item.appendChild(left);
+
           item.addEventListener('click', () => switchProfile(p.id));
           profileList.appendChild(item);
         });
