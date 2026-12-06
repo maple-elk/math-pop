@@ -3,8 +3,8 @@
 Zero-build vanilla HTML5/CSS3/JS educational web app (Preschool–Grade 5 math, logic, and science) deployed via GitHub Pages (`https://maple-elk.github.io/math-pop/`).
 
 ## Verify & Run
-- **Fast Check (inner loop):** `node tests/test_runner.js --fast` *(runs content, routing, and systems suites in <1s)*
-- **Full Check (release gate):** `node tests/test_runner.js` *(adds headless Google Chrome `--dump-dom` verification)*
+- **Fast Check (inner loop):** `./check.sh` *(syntax-checks `server.py` + `node tests/test_runner.js --fast` in <1s; forwards `--tier=<1..4>` / `--verbose` / `--bail`)*
+- **Full Check (release gate):** `./check.sh --full` *(runs full `node tests/test_runner.js`, adding headless Chrome `--dump-dom` verification)*
 - **Local Dev Server:** `python3 server.py` *(binds `127.0.0.1` only; pass `--no-browser` when scripting)*
 
 ## Invariants
